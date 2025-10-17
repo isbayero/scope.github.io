@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Scope Academy: Foundational Programming Bootcamp</title>
+  <meta name="description" content="Scope Academy - Foundational Programming Bootcamp (Python + Comparative Coding)">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:1000; justify-content:center; align-items:center; padding:1rem; overflow:auto; }
+    .modal-content { background:white; padding:1.5rem; border-radius:.75rem; max-width:720px; width:100%; box-shadow:0 10px 25px rgba(0,0,0,.2); text-align:left; }
+    #llm-output h3{ font-size:1.25rem; font-weight:700; margin-top:1rem; margin-bottom:.5rem; color:#111827; }
+    #llm-output pre{ background:#f3f4f6; padding:.75rem; border-radius:.5rem; overflow-x:auto; font-size:.875rem; margin-bottom:1rem; }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+<!-- Reservation Modal -->
+<div id="reservation-modal" class="modal-overlay">
+  <div class="modal-content">
+    <div class="flex justify-between items-start mb-4">
+      <h3 class="text-xl font-bold">Complete Registration</h3>
+      <button onclick="closeReservationModal()" class="text-gray-600 hover:text-gray-900">✕</button>
+    </div>
+
+    <div class="mb-4">
+      <span class="inline-block bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full font-semibold">Early-bird left: <span id="earlyBirdCount">—</span></span>
+      <span id="slot-note" class="ml-3 text-sm text-gray-600"></span>
+    </div>
+
+    <form id="reservation-form" onsubmit="return handleReservationSubmit(event)" class="space-y-3">
+      <input type="hidden" id="selected-plan" name="plan" />
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input id="student-name" required placeholder="Your Full Name" class="p-3 border rounded-lg" />
+        <input id="student-email" type="email" required placeholder="Email" class="p-3 border rounded-lg" />
+        <input id="student-phone" required placeholder="Phone (e.g., 080...)" class="p-3 border rounded-lg" />
+        <input id="student-university" placeholder="University (optional)" class="p-3 border rounded-lg" />
+        <input id="student-matric" placeholder="Matric No (optional)" class="p-3 border rounded-lg" />
+      </div>
+
+      <div id="referral-fields" class="hidden mt-2">
+        <h4 class="font-semibold">Friend Details (for Referral)</h4>
+        <div class="grid md:grid-cols-2 gap-3 mt-2">
+          <input id="friend-name" placeholder="Friend's Full Name" class="p-3 border rounded-lg" />
+          <input id="friend-phone" placeholder="Friend's Phone" class="p-3 border rounded-lg" />
+        </div>
+        <p class="text-sm text-gray-600 mt-2">Both names and phones are required for the referral plan so we can add both to the group after payment.</p>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <label class="flex items-center space-x-2 text-sm">
+          <input type="checkbox" id="accept-terms" required />
+          <span>I confirm details above and understand payment finalizes registration.</span>
+        </label>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button id="reserve-pay-btn" type="submit" class="px-6 py-3 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 shadow">Reserve & Pay</button>
+        <button type="button" onclick="closeReservationModal()" class="px-4 py-2 border rounded-lg">Cancel</button>
+      </div>
+
+      <p id="reservation-error" class="text-red-600 text-sm mt-2 hidden"></p>
+    </form>
+  </div>
+</div>
+
+<!-- Message Modal -->
+<div id="message-modal" class="modal-overlay">
+  <div class="modal-content">
+    <p id="modal-text" class="text-lg font-bold mb-4"></p>
+    <div class="text-right"><button onclick="closeMessageModal()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg">OK</button></div>
+  </div>
+</div>
+
+<!-- Header (restored original hero) -->
+<header class="bg-gray-900 text-white py-16 px-4 text-center rounded-b-3xl shadow-2xl">
+  <div class="container mx-auto">
+    <h1 class="text-4xl sm:text-5xl md:text-7xl font-extrabold mb-4 leading-tight text-yellow-400">PASS YOUR EXAMS: Programming Foundations</h1>
+    <h2 class="text-xl sm:text-2xl font-light mb-8 max-w-3xl mx-auto">The Python-First Bootcamp: Master core logic and ace your C++ and Java courses immediately.</h2>
+    <div class="flex flex-col md:flex-row justify-center space-y-4 md:space-y-0 md:space-x-6">
+      <button onclick="openReservationModal('standard')" class="px-8 py-3 bg-green-500 text-gray-900 font-extrabold rounded-full hover:bg-green-600">Standard ₦1,000</button>
+      <button onclick="openReservationModal('referral')" class="px-8 py-3 bg-red-500 text-white font-extrabold rounded-full hover:bg-red-600">Refer A Friend ₦1,500 (For 2)</button>
+      <button onclick="openReservationModal('pro')" class="px-8 py-3 bg-transparent border-2 border-yellow-400 text-yellow-400 font-extrabold rounded-full hover:bg-yellow-400 hover:text-gray-900">Go Pro ₦2,000</button>
+    </div>
+    <p class="mt-4 text-sm text-gray-200">Launch Offer: <strong>First 20 students</strong> get <strong>30% off</strong> across plans (auto-applied).</p>
+  </div>
+</header>
+
+<main class="container mx-auto p-4 sm:p-6 lg:p-12">
+  <!-- Gemini Code Companion section (kept) -->
+  <section class="my-16 bg-indigo-50 p-8 rounded-3xl shadow-2xl border border-indigo-200">
+    <h2 class="text-4xl font-extrabold text-center text-indigo-900 mb-6">Gemini's Code Companion ✨</h2>
+    <p class="text-center text-xl text-gray-600 mb-8 max-w-2xl mx-auto">Stuck on a concept? Instantly see the explanation and the code equivalent in <em>Python, C++, and Java</em>.</p>
+
+    <div class="flex flex-col md:flex-row gap-4 mb-8 max-w-3xl mx-auto">
+      <input type="text" id="concept-input" placeholder="e.g., Explain 'for loop' or 'define a class'" class="flex-grow p-3 border-2 border-indigo-300 rounded-lg">
+      <button onclick="fetchConceptComparison()" id="companion-button" class="px-8 py-3 bg-indigo-600 text-white rounded-lg font-semibold">Compare Concept</button>
+    </div>
+
+    <div id="loading-indicator" class="text-center hidden mb-4">
+      <div class="animate-spin inline-block w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full"></div>
+      <p class="text-indigo-600 mt-2">Translating code logic...</p>
+    </div>
+
+    <div id="llm-output" class="bg-white p-6 rounded-xl shadow-inner border border-gray-200 min-h-[100px] text-gray-800">
+      <p class="text-center text-gray-500 pt-8">Your comparative explanation will appear here.</p>
+    </div>
+  </section>
+
+  <!-- Course Value Proposition & Projects (restored content) -->
+  <section class="my-16">
+    <h2 class="text-4xl font-extrabold text-center text-gray-900 mb-10">Why This Course Guarantees Your Success</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+      <div class="bg-white p-6 rounded-2xl shadow-xl border-t-4 border-indigo-600">
+        <div class="text-4xl text-indigo-600 mb-3">📝</div>
+        <h3 class="text-xl font-bold mb-2">Exam & Assignment Ready</h3>
+        <p class="text-gray-600">We focus on the concepts that appear in every university exam. Master them once, pass every course.</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl shadow-xl border-t-4 border-indigo-600">
+        <div class="text-4xl text-indigo-600 mb-3">🔁</div>
+        <h3 class="text-xl font-bold mb-2">Python → C++ & Java Bridge</h3>
+        <p class="text-gray-600">Python teaches logic cleanly. We explicitly show the translations to C++ and Java syntax.</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl shadow-xl border-t-4 border-indigo-600">
+        <div class="text-4xl text-indigo-600 mb-3">💡</div>
+        <h3 class="text-xl font-bold mb-2">Build Practical Skills</h3>
+        <p class="text-gray-600">Finish with 3 deployable projects – job-ready portfolio pieces.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Projects -->
+  <section class="my-16 bg-white p-8 rounded-3xl shadow-2xl">
+    <h2 class="text-4xl font-extrabold text-center text-gray-900 mb-10">What You Will Build</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div class="p-5 border-2 border-gray-100 rounded-xl hover:border-green-500">
+        <h3 class="text-2xl font-bold text-green-600 mb-2">01. Smart Calculator CLI</h3>
+        <p class="text-gray-600">Functions, If/Else, I/O — translated to C++ and Java equivalents.</p>
+      </div>
+      <div class="p-5 border-2 border-gray-100 rounded-xl hover:border-green-500">
+        <h3 class="text-2xl font-bold text-green-600 mb-2">02. Data Extractor & Scraper</h3>
+        <p class="text-gray-600">Data structures, file I/O, and Java Collections / C++ vectors comparisons.</p>
+      </div>
+      <div class="p-5 border-2 border-gray-100 rounded-xl hover:border-green-500">
+        <h3 class="text-2xl font-bold text-green-600 mb-2">03. Simple Guessing Game</h3>
+        <p class="text-gray-600">Loops, randomness, classes — mapped to C++ classes and Java OOP.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing Cards -->
+  <section class="my-16">
+    <h2 class="text-4xl font-extrabold text-center text-gray-900 mb-10">Choose Your Path</h2>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+      <div class="bg-white p-8 rounded-2xl shadow-2xl text-center">
+        <h3 class="text-3xl font-extrabold text-indigo-900 mb-2">Standard Path</h3>
+        <p class="text-5xl font-extrabold text-green-600 mb-4">₦1,000</p>
+        <p class="mb-6">Essential foundation to pass your required courses.</p>
+        <button onclick="openReservationModal('standard')" class="w-full px-8 py-4 bg-green-500 text-gray-900 font-extrabold rounded-full">Get Started for ₦1,000</button>
+      </div>
+
+      <div class="bg-red-100 p-8 rounded-2xl shadow-2xl text-center relative">
+        <span class="absolute top-0 right-0 -mt-3 -mr-3 px-4 py-1 bg-red-500 text-white font-bold rounded-full text-sm">BEST DEAL</span>
+        <h3 class="text-3xl font-extrabold mb-2 text-red-700">Referral Path (2 Students)</h3>
+        <p class="text-5xl font-extrabold text-red-600 mb-4">₦1,500</p>
+        <p class="mb-6">Enroll with a friend and both save 25%.</p>
+        <button onclick="openReservationModal('referral')" class="w-full px-8 py-4 bg-red-600 text-white font-extrabold rounded-full">Enroll 2 Students for ₦1,500</button>
+      </div>
+
+      <div class="bg-indigo-600 text-white p-8 rounded-2xl shadow-2xl text-center">
+        <h3 class="text-3xl font-extrabold mb-2 text-yellow-400">Pro Path</h3>
+        <p class="text-5xl font-extrabold text-white mb-4">₦2,000</p>
+        <p class="mb-6">Personalized mentorship and assignment review.</p>
+        <button onclick="openReservationModal('pro')" class="w-full px-8 py-4 bg-yellow-400 text-gray-900 font-extrabold rounded-full">Go Pro ₦2,000</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Testimonials -->
+  <section class="my-12">
+    <h2 class="text-3xl font-bold text-center text-indigo-900 mb-8">Testimonials</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+        <p class="italic text-gray-600 mb-4">"Scope’s structure simplified programming for me — I finally understood loops in Python and C++!"</p>
+        <p class="font-semibold text-right text-indigo-600">— Mustapha</p>
+      </div>
+      <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+        <p class="italic text-gray-600 mb-4">"The comparative approach is genius. I can read Java code now because I understood the core logic in Python."</p>
+        <p class="font-semibold text-right text-indigo-600">— Aisha</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQs -->
+  <section class="my-12">
+    <h2 class="text-3xl font-bold text-center text-indigo-900 mb-8">FAQs</h2>
+    <div class="bg-white p-6 rounded-2xl shadow-lg border border-gray-100 space-y-4">
+      <div class="border-b pb-4">
+        <p class="font-semibold">Is this course for absolute beginners?</p>
+        <p class="text-gray-600">Yes — the course starts assuming zero coding knowledge, using Python's simple syntax.</p>
+      </div>
+      <div class="border-b pb-4">
+        <p class="font-semibold">How does Refer-a-Friend work?</p>
+        <p class="text-gray-600">You and a friend pay a single ₦1,500 transaction. Both students will be added to the group together after payment. The form requires both names & phones for referral enrollment.</p>
+      </div>
+      <div>
+        <p class="font-semibold">How do I pay?</p>
+        <p class="text-gray-600">Click the plan button, fill the form, and pay securely via Paystack. Test card details are provided below for testing.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="bg-gray-900 text-white py-8 text-center rounded-t-3xl">
+  <p>&copy; 2025 Scope Academy Foundational Bootcamp</p>
+</footer>
+
+<!-- Firebase (compat) and Paystack -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+
+<script>
+/* ===========================
+   CONFIG (replace if needed)
+   ===========================
+   If you want live Firebase mode, paste your Firebase SDK config here.
+   If you leave it as-is, the file will attempt to use it; if it fails or is blocked,
+   the page will automatically fall back to localStorage testing mode.
+*/
+const FIREBASE_CONFIG = {
+  // <-- Replace with your Firebase config. If left, it will try to use the example project shown.
+  apiKey: "AIzaSyARCv4f_OmAHHKKsA7W_d46X2XgbPQfBOc",
+  authDomain: "scope-5462a.firebaseapp.com",
+  databaseURL: "https://scope-5462a-default-rtdb.firebaseio.com",
+  projectId: "scope-5462a",
+  storageBucket: "scope-5462a.appspot.com",
+  messagingSenderId: "538409154635",
+  appId: "1:538409154635:web:78027087fe621e8cd8b5ce"
+};
+
+const PAYSTACK_PUBLIC_KEY = "pk_live_eccbaa0922c331daccb6f8bbfa4896a004ac13fb"; // live key
+const WHATSAPP_NUMBER = "2348084654408";
+
+const PRICING = { standard: 1000*100, referral: 1500*100, pro: 2000*100 };
+const EARLY_BIRD_DISCOUNT = 0.30;
+const EARLY_BIRD_TOTAL_SLOTS = 20;
+
+/* ===========================
+   App state
+   =========================== */
+let usingFirebase = false;
+let firebaseAvailable = false;
+let db = null;
+let authUser = null;
+
+/* LocalStorage fallback functions */
+const LS_KEY = 'scope_early_count';
+function lsInit() {
+  if (localStorage.getItem(LS_KEY) === null) localStorage.setItem(LS_KEY, String(EARLY_BIRD_TOTAL_SLOTS));
+}
+function lsGetRemaining() { return Math.max(0, Number(localStorage.getItem(LS_KEY) || EARLY_BIRD_TOTAL_SLOTS)); }
+function lsDecrement() {
+  let r = lsGetRemaining();
+  if (r > 0) {
+    r = r - 1;
+    localStorage.setItem(LS_KEY, String(r));
+    return true;
+  }
+  return false;
+}
+
+/* UI helpers */
+function showModeBanner(text, color='bg-yellow-400') {
+  const b = document.getElementById('mode-banner');
+  b.innerText = text;
+  b.className = `mode-banner ${color} text-black`;
+  b.style.display = 'block';
+  b.classList.remove('hidden');
+  setTimeout(()=>{ /* leave for visibility */ }, 2000);
+}
+function hideModeBanner(){ const b=document.getElementById('mode-banner'); b.style.display='none'; }
+
+/* Modal helpers */
+function showMessage(msg){ document.getElementById('modal-text').innerText = msg; document.getElementById('message-modal').style.display='flex'; }
+function closeMessageModal(){ document.getElementById('message-modal').style.display='none'; }
+function openReservationModal(plan){ document.getElementById('selected-plan').value = plan; const referralFields = document.getElementById('referral-fields'); if(plan==='referral') referralFields.classList.remove('hidden'); else referralFields.classList.add('hidden'); document.getElementById('reservation-modal').style.display='flex'; }
+function closeReservationModal(){ document.getElementById('reservation-modal').style.display='none'; clearReservationFormErrors(); }
+function clearReservationFormErrors(){ const err=document.getElementById('reservation-error'); err.classList.add('hidden'); err.innerText=''; }
+function showReservationError(msg){ const err=document.getElementById('reservation-error'); err.classList.remove('hidden'); err.innerText = msg; }
+
+/* Update UI for remaining slots (either firebase or local) */
+function updateSlotsUI(remaining) {
+  document.getElementById('earlyBirdCount').innerText = (remaining === null || remaining === undefined) ? '—' : String(remaining);
+  document.getElementById('slot-note').innerText = (typeof remaining === 'number' && remaining > 0) ? `Hurry — ${remaining} early-bird slots left!` : 'Early-bird offer has ended.';
+}
+
+/* ===========================
+   Firebase init with graceful fallback
+   =========================== */
+async function tryInitFirebaseWithFallback(timeoutMs=5000) {
+  // quick checks
+  if (!window.firebase || !firebase.initializeApp) {
+    console.warn('Firebase library not available — falling back to localStorage mode.');
+    return false;
+  }
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+  } catch (err) {
+    console.warn('Firebase init failed:', err);
+    return false;
+  }
+
+  // Promise that resolves once auth is done or times out
+  let resolved = false;
+  const authPromise = new Promise((resolve) => {
+    try {
+      firebase.auth().onAuthStateChanged(user => {
+        if (!resolved) {
+          resolved = true;
+          resolve(user || null);
+        }
+      });
+      // Attempt sign-in anonymously
+      firebase.auth().signInAnonymously().catch(e => {
+        console.warn('Anonymous sign-in error (will fallback):', e);
+      });
+    } catch (e) {
+      console.warn('Auth setup error:', e);
+      resolve(null);
+    }
+  });
+
+  // wait either auth or timeout
+  const authResult = await Promise.race([
+    authPromise,
+    new Promise(res => setTimeout(()=>res(null), timeoutMs))
+  ]);
+
+  if (!authResult) {
+    console.warn('Auth not ready or timed out — falling back to localStorage mode.');
+    return false;
+  }
+
+  // test a simple read to see if DB rules allow access (earlyBird/remaining)
+  try {
+    const snap = await db.ref('earlyBird/remaining').once('value');
+    if (snap.exists() && snap.val() !== null) {
+      usingFirebase = true;
+      firebaseAvailable = true;
+      authUser = firebase.auth().currentUser;
+      console.log('Firebase connected. UID:', authUser && authUser.uid);
+      // attach realtime listener
+      db.ref('earlyBird/remaining').on('value', s=> updateSlotsUI(s.val()));
+      return true;
+    } else {
+      // If missing value, try to set initial value transactionally (if rules allow)
+      try {
+        await db.ref('earlyBird/remaining').set(EARLY_BIRD_TOTAL_SLOTS);
+        db.ref('earlyBird/remaining').on('value', s=> updateSlotsUI(s.val()));
+        usingFirebase = true; firebaseAvailable = true; authUser = firebase.auth().currentUser;
+        return true;
+      } catch (writeErr) {
+        console.warn('Write attempt failed (likely security rules):', writeErr);
+        return false;
+      }
+    }
+  } catch (readErr) {
+    console.warn('Read attempt failed (likely permission_denied):', readErr);
+    return false;
+  }
+}
+
+/* Initialize app */
+(async function initApp(){
+  // default to local mode while we probe
+  lsInit();
+  updateSlotsUI(lsGetRemaining());
+  showModeBanner('Initializing live features... checking Firebase', 'bg-yellow-300');
+
+  const ok = await tryInitFirebaseWithFallback(3500);
+  if (ok) {
+    showModeBanner('Connected: Live Firebase mode', 'bg-green-300');
+    // keep banner for 4s then hide
+    setTimeout(()=>hideModeBanner(), 4000);
+  } else {
+    usingFirebase = false;
+    firebaseAvailable = false;
+    updateSlotsUI(lsGetRemaining());
+    showModeBanner('Local Test Mode: Firebase unavailable or blocked', 'bg-red-300');
+    setTimeout(()=>hideModeBanner(), 6000);
+    console.info('Using localStorage fallback for early-bird counter. To enable live mode enable Anonymous Auth and set DB rules.');
+  }
+})();
+
+/* ===========================
+   Reservation & payment flows (works for both modes)
+   =========================== */
+
+document.getElementById('reservation-form').addEventListener('submit', function(e){
+  e.preventDefault();
+  handleReservationSubmit(e);
+});
+
+async function handleReservationSubmit(evt) {
+  clearReservationFormErrors();
+  const plan = document.getElementById('selected-plan').value;
+  const name = document.getElementById('student-name').value.trim();
+  const email = document.getElementById('student-email').value.trim();
+  const phone = document.getElementById('student-phone').value.trim();
+  const university = document.getElementById('student-university').value.trim();
+  const matric = document.getElementById('student-matric').value.trim();
+  const friendName = document.getElementById('friend-name').value.trim();
+  const friendPhone = document.getElementById('friend-phone').value.trim();
+  const accept = document.getElementById('accept-terms').checked;
+
+  if (!name || !email || !phone || !accept) { showReservationError('Fill required fields and accept terms.'); return; }
+  if (plan === 'referral' && (!friendName || !friendPhone)) { showReservationError('Enter friend details for referral plan.'); return; }
+
+  const reserveBtn = document.getElementById('reserve-pay-btn');
+  reserveBtn.disabled = true; reserveBtn.innerText = 'Reserving slot…';
+
+  try {
+    let reservationId = null;
+    let priceKobo = PRICING[plan];
+
+    if (usingFirebase && firebaseAvailable && db) {
+      // attempt transactional decrement on Firebase
+      const newRef = db.ref('reservations').push();
+      reservationId = newRef.key;
+
+      // transaction
+      const earlyRef = db.ref('earlyBird/remaining');
+      const result = await earlyRef.transaction(curr => {
+        if (curr === null) return curr;
+        if (curr > 0) return curr - 1;
+        return curr;
+      }, false);
+
+      if (result && result.committed && typeof result.snapshot.val() === 'number') {
+        const remaining = result.snapshot.val();
+        const earlyApplied = remaining >= 0 && remaining < EARLY_BIRD_TOTAL_SLOTS;
+        if (earlyApplied) priceKobo = Math.round(PRICING[plan] * (1 - EARLY_BIRD_DISCOUNT));
+      } else {
+        // no early bird available or transaction not committed; full price
+        priceKobo = PRICING[plan];
+      }
+
+      // save reservation
+      const reservation = {
+        name, email, phone, university, matric, plan,
+        friend: plan === 'referral' ? { name: friendName, phone: friendPhone } : null,
+        reservedAt: Date.now(),
+        status: 'reserved',
+        priceKobo,
+        earlyApplied: priceKobo < PRICING[plan]
+      };
+      await db.ref(`reservations/${reservationId}`).set(reservation);
+
+    } else {
+      // LocalStorage fallback: decrement locally and use LS as "reservation"
+      const success = lsDecrement();
+      const remaining = lsGetRemaining();
+      updateSlotsUI(remaining);
+      const earlyApplied = success;
+      priceKobo = earlyApplied ? Math.round(PRICING[plan] * (1 - EARLY_BIRD_DISCOUNT)) : PRICING[plan];
+      reservationId = `local-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
+      // store locally for reference
+      const localStore = JSON.parse(localStorage.getItem('scope_reservations') || '{}');
+      localStore[reservationId] = { name, email, phone, university, matric, plan, friend: plan === 'referral' ? { name: friendName, phone: friendPhone } : null, reservedAt: Date.now(), status: 'reserved', priceKobo, earlyApplied };
+      localStorage.setItem('scope_reservations', JSON.stringify(localStore));
+    }
+
+    // Open Paystack with computed amount
+    await openPaystackInline({ reservationId, amount: priceKobo, email, name, phone, plan });
+    // On success, modal and redirect handled in callback
+  } catch (err) {
+    console.error('Reservation error:', err);
+    showReservationError(err && err.message ? err.message : 'Reservation failed. Try again or contact support.');
+    // if we used Firebase and encountered permission issue, suggest fallback
+    if (err && err.code && err.code.indexOf && err.code.indexOf('permission') !== -1) {
+      showMessage('Firebase permission error detected. The page will continue in local test mode. Check your Firebase rules and Anonymous Auth.');
+      // switch to local fallback to avoid blocking the user
+      usingFirebase = false; firebaseAvailable = false;
+    }
+  } finally {
+    const reserveBtn = document.getElementById('reserve-pay-btn');
+    reserveBtn.disabled = false; reserveBtn.innerText = 'Reserve & Pay';
+    // close modal so user pays
+    // closeReservationModal(); -- we keep modal open until payment triggers redirect via Paystack callback
+  }
+}
+
+/* ---------------------------
+   Paystack integration
+   --------------------------- */
+function openPaystackInline({ reservationId, amount, email, name, phone, plan }) {
+  return new Promise((resolve, reject) => {
+    if (!window.PaystackPop) { reject(new Error('Paystack not loaded')); return; }
+    const handler = PaystackPop.setup({
+      key: PAYSTACK_PUBLIC_KEY,
+      email: email,
+      amount: amount,
+      currency: 'NGN',
+      metadata: {
+        custom_fields: [
+          { display_name: "Reservation ID", variable_name: "reservation_id", value: reservationId },
+          { display_name: "Plan", variable_name: "plan", value: plan }
+        ]
+      },
+      callback: function(response) {
+        // mark reservation paid (firebase or local)
+        try {
+          if (usingFirebase && firebaseAvailable && db) {
+            db.ref(`reservations/${reservationId}`).update({ status: 'paid', paymentReference: response.reference, paidAt: Date.now() })
+              .then(()=> finalizeAndRedirect(reservationId, response.reference))
+              .catch(e=>{
+                console.error('Failed to update reservation paid status:', e);
+                // still redirect the user — warn admin to verify payment
+                finalizeAndRedirect(reservationId, response.reference);
+              });
+          } else {
+            // update local reservation record
+            const localStore = JSON.parse(localStorage.getItem('scope_reservations') || '{}');
+            if (localStore[reservationId]) {
+              localStore[reservationId].status = 'paid';
+              localStore[reservationId].paymentReference = response.reference;
+              localStore[reservationId].paidAt = Date.now();
+              localStorage.setItem('scope_reservations', JSON.stringify(localStore));
+            }
+            finalizeAndRedirect(reservationId, response.reference);
+          }
+          resolve(response);
+        } catch (e) {
+          reject(e);
+        }
+      },
+      onClose: function() {
+        showMessage('Payment window closed. Your reservation is held briefly but may be released if not paid.');
+        reject(new Error('Payment closed by user'));
+      }
+    });
+    handler.openIframe();
+  });
+}
+
+function finalizeAndRedirect(reservationId, paymentRef) {
+  // build whatsapp message based on reservation data (firebase or local)
+  (async function(){
+    let saved;
+    if (usingFirebase && firebaseAvailable && db) {
+      const snap = await db.ref(`reservations/${reservationId}`).once('value');
+      saved = snap.val() || {};
+    } else {
+      const localStore = JSON.parse(localStorage.getItem('scope_reservations') || '{}');
+      saved = localStore[reservationId] || {};
+    }
+
+    let whatsappMessage;
+    if (saved.plan === 'referral' && saved.friend) {
+      whatsappMessage = `I paid for Scope Academy Referral Deal (₦${(saved.priceKobo/100).toFixed(0)} total). Ref: ${paymentRef}. Student: ${saved.name} (${saved.phone}). Friend: ${saved.friend.name} (${saved.friend.phone}). Please add us to the bootcamp group.`;
+    } else {
+      whatsappMessage = `I paid for Scope Academy ${saved.plan || ''} (₦${(saved.priceKobo/100).toFixed(0)}). Ref: ${paymentRef}. Name: ${saved.name || ''} (${saved.phone || ''}). Please add me to the bootcamp group.`;
+    }
+
+    showMessage('Payment successful! Redirecting to WhatsApp...');
+    setTimeout(()=> {
+      window.location.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMessage)}`;
+    }, 1200);
+  })();
+}
+
+</script>
+</body>
+</html>
